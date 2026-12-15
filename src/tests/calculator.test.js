@@ -1,4 +1,4 @@
-const { addition, subtraction, multiplication, division } = require('../calculator');
+const { addition, subtraction, multiplication, division, modulo, exponentiation, squareRoot } = require('../calculator');
 
 describe('addition', () => {
   test('2 + 3 = 5', () => expect(addition(2, 3)).toBe(5));
@@ -44,6 +44,29 @@ describe('division', () => {
     expect(() => division(1, -0)).toThrow('Divisão por zero'));
 });
 
+describe('modulo', () => {
+  test('resto da divisão', () => expect(modulo(10, 3)).toBe(1));
+  test('dividendo negativo', () => expect(modulo(-10, 3)).toBe(-1));
+  test.each([0, -0])('divisor %s lança erro', divisor =>
+    expect(() => modulo(1, divisor)).toThrow('Módulo por zero não é permitido.'));
+});
+
+describe('exponentiation', () => {
+  test('potência inteira', () => expect(exponentiation(2, 3)).toBe(8));
+  test('expoente negativo', () => expect(exponentiation(2, -2)).toBe(0.25));
+  test('expoente fracionário', () => expect(exponentiation(9, 0.5)).toBe(3));
+  test.each([[-1, 0.5], [0, -1], [1e308, 2]])('resultado inválido para %s elevado a %s', (a, b) =>
+    expect(() => exponentiation(a, b)).toThrow('Potenciação não possui resultado real finito.'));
+});
+
+describe('squareRoot', () => {
+  test('raiz exata', () => expect(squareRoot(9)).toBe(3));
+  test('raiz de zero', () => expect(squareRoot(0)).toBe(0));
+  test('raiz decimal', () => expect(squareRoot(2)).toBeCloseTo(Math.SQRT2));
+  test('raiz negativa lança erro', () =>
+    expect(() => squareRoot(-1)).toThrow('Raiz quadrada de número negativo não é permitida.'));
+});
+
 describe('CLI', () => {
   const { spawnSync } = require('child_process');
   const path = require('path');
@@ -56,6 +79,10 @@ describe('CLI', () => {
     [['mul', '45', '2'], '90'],
     [['div', '20', '5'], '4'],
     [['x', '-1', '-1'], '1'],
+    [['mod', '10', '3'], '1'],
+    [['%', '10', '3'], '1'],
+    [['pow', '2', '3'], '8'],
+    [['sqrt', '9'], '3'],
   ])('%j imprime %s', (args, expected) => {
     const r = run(...args);
     expect(r.status).toBe(0);
@@ -68,8 +95,21 @@ describe('CLI', () => {
     expect(r.stderr).toContain('Divisão por zero');
   });
 
-  test('operação inválida', () => expect(run('pow', '2', '3').status).toBe(1));
+  test.each([
+    [['mod', '1', '0'], 'Módulo por zero'],
+    [['pow', '-1', '0.5'], 'Potenciação'],
+    [['sqrt', '-1'], 'Raiz quadrada'],
+  ])('%j retorna erro', (args, message) => {
+    const r = run(...args);
+    expect(r.status).toBe(1);
+    expect(r.stderr).toContain(message);
+  });
+
+  test('operação inválida', () => expect(run('unknown', '2', '3').status).toBe(1));
   test('número inválido', () => expect(run('add', 'a', '1').status).toBe(1));
+  test('raiz com número inválido', () => expect(run('sqrt', 'a').status).toBe(1));
+  test('raiz com argumento extra', () => expect(run('sqrt', '9', '2').status).toBe(1));
+  test('raiz sem argumento', () => expect(run('sqrt').status).toBe(1));
   test('argumentos demais', () => expect(run('mul', '-1', '-1', '-1').status).toBe(1));
   test('sem argumentos', () => expect(run().status).toBe(1));
 });
